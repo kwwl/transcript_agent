@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Projet : environnement local, enregistrements et fichiers générés
+env/
+*.mp3
+*.wav
+*.m4a
+output/
+.DS_Store
