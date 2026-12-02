@@ -67,6 +67,25 @@ Après une modification à la main, vérifiez la fiche et ses consignes :
 python profile_validator.py
 ```
 
+### Vérification
+
+Après le cahier des charges et la fiche, à partir du **même texte** :
+
+```bash
+python verification_agent.py output/transcription.txt
+```
+
+L'agent compare le texte aux sorties des deux agents et écrit `output/points_a_verifier.json`. Il ne modifie aucun document. Il fait deux appels au LLM :
+
+1. un avis sur chaque phrase du cahier des charges et des besoins non couverts (contradiction, invention, passage flou) ;
+2. la recherche des éléments du texte absents de ces phrases (oubli).
+
+Le code signale en `non_controle` toute phrase sans avis, ou jugée juste sans citation vérifiable. `controle` indique combien de phrases ont été confirmées.
+
+Les consignes de l'assistant ne sont pas contrôlées par cet agent : relisez-les. Un élément présent dans le cahier des charges compte comme repris, même s'il manque dans les besoins non couverts.
+
+`preuve_trouvee` est calculé par le code : la citation existe-t-elle dans le texte ? `false` signifie « à vérifier à la main ». `true` ne garantit pas que l'agent l'interprète bien. L'agent peut aussi manquer des erreurs ou en signaler à tort.
+
 ## Tests
 
 ```bash
