@@ -8,7 +8,7 @@ import config
 
 class LLMClient(ABC):
 	@abstractmethod
-	def complete(self, system_prompt, user_content, json_mode=False):
+	def complete(self, system_prompt, user_content, json_mode=False, max_tokens=None):
 		"""Renvoie la réponse du LLM : du texte, ou un objet JSON si json_mode."""
 
 
@@ -18,8 +18,10 @@ class GroqClient(LLMClient):
 			raise ValueError("GROQ_API_KEY manquante : ajoutez-la dans le fichier .env")
 		self.client = Groq(api_key=api_key)
 
-	def complete(self, system_prompt, user_content, json_mode=False):
+	def complete(self, system_prompt, user_content, json_mode=False, max_tokens=None):
 		options = {"response_format": {"type": "json_object"}} if json_mode else {}
+		if max_tokens:
+			options["max_completion_tokens"] = max_tokens
 		chat_completion = self.client.chat.completions.create(
 			messages=[
 				{"role": "system", "content": system_prompt},

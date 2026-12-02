@@ -20,6 +20,11 @@ PDF_PATH = "output/cahier_des_charges.pdf"
 FONT_PATH = "fonts/DejaVuSans.ttf"
 FONT_BOLD_PATH = "fonts/DejaVuSans-Bold.ttf"
 PROFILE_PROMPT_PATH = "prompts_system/profile_agent.txt"
+VERIFICATION_PATH = "output/points_a_verifier.json"
+VERIFICATION_PROMPT_PATH = "prompts_system/verification_agent.txt"
+OMISSIONS_PROMPT_PATH = "prompts_system/verification_omissions.txt"
+# Un avis par phrase : la réponse est longue
+VERIFICATION_MAX_TOKENS = 16_000
 
 # Fiche RagProfile : format du gestionnaire de RAG
 PROFILE_DIR = "output"
