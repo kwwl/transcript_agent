@@ -2,7 +2,7 @@
 
 Agent qui transforme une conversation enregistrée en cahier des charges (PDF), puis en fiche `RagProfile` (YAML) pour ODIN.
 
-Disponible pour l'instant : la transcription d'un audio et l'extraction du cahier des charges en JSON.
+Disponible pour l'instant : la transcription d'un audio, l'extraction du cahier des charges en JSON et sa mise en page en PDF.
 
 ## Installation
 
@@ -32,6 +32,16 @@ python specification_agent.py output/transcription.txt
 L'agent accepte tout fichier texte en UTF-8 (transcription ou cahier des charges rédigé) et écrit `output/cahier_des_charges.json` (écrasé à chaque lancement).
 
 Le JSON contient les 11 rubriques du cahier des charges, chacune sous forme de liste de phrases. Une rubrique sans information vaut `["non précisé"]`. Le code vérifie la forme, pas l'exactitude : relisez le résultat.
+
+### PDF
+
+```bash
+python pdf_generator.py
+```
+
+Lit `output/cahier_des_charges.json` (ou le fichier passé en argument) et écrit `output/cahier_des_charges.pdf`. Le texte est repris tel quel, sans LLM : corrigez le JSON avant de générer le PDF.
+
+La police DejaVu Sans et sa licence sont dans `fonts/`.
 
 ## Tests
 
