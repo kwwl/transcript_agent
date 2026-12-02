@@ -228,3 +228,4 @@ env/
 *.wav
 *.m4a
 output/
+.DS_Store
