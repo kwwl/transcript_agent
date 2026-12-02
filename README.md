@@ -46,16 +46,22 @@ La police DejaVu Sans et sa licence sont dans `fonts/`.
 ### Fiche YAML
 
 ```bash
-python profile_agent.py
+python profile_agent.py output/transcription.txt
 ```
 
-Lit `output/cahier_des_charges.json` (ou le fichier passé en argument) et écrit `output/rag_profile.yaml` (écrasé à chaque lancement).
+L'agent lit le même texte que le cahier des charges, indépendamment de lui. Il écrit dans `output/` (fichiers écrasés à chaque lancement) :
 
-Le LLM remplit `organisation`, `system_prompt` et `non_pris_en_charge` (les besoins que la fiche ODIN ne sait pas exprimer). Les réglages techniques prennent les valeurs par défaut : `graph: none`, `ontology: null`, `chunking: overlap`, `graph_depth: 2`.
+| Fichier | Destinataire |
+|---|---|
+| `rag_profile.yaml` | gestionnaire de RAG |
+| `prompts/<organisation>_system.txt` | gestionnaire de RAG |
+| `besoins_non_couverts.yaml` | prestataire |
 
-**Droits d'accès :** la fiche ne les applique pas. Une fiche dont les consignes parlent de droits d'accès, d'autorisation, d'habilitation ou de permission est refusée. Ce contrôle par mots-clés ne détecte pas toutes les formulations : relisez les consignes.
+Le LLM fournit le nom de l'organisation, les consignes et les besoins non couverts. Les réglages techniques viennent de `config.py`. Le graphe de connaissances n'est pas encore disponible : `graph: none` et `graph_depth: null`.
 
-Le format de la fiche est provisoire. Après une modification à la main, vérifiez-la :
+**Droits d'accès :** la fiche ne les applique pas. Des consignes parlant de droits d'accès, d'autorisation, d'habilitation ou de permission sont refusées. Ce contrôle par mots-clés ne détecte pas toutes les formulations : relisez les consignes.
+
+Après une modification à la main, vérifiez la fiche et ses consignes :
 
 ```bash
 python profile_validator.py

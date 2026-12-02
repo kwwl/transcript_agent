@@ -1,45 +1,74 @@
-import json
+import re
 import sys
+import unicodedata
+from pathlib import Path
 
 import yaml
 
 import config
 from agent import Agent
 from llm_client import GroqClient
-from profile_validator import ProfileValidator
-from specification_agent import SpecificationAgent
+from profile_validator import ProfileValidator, is_text
+
+
+def slugify(name):
+	"""« Cefedem AURA » devient « cefedem-aura »."""
+	ascii_name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+	return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
+
+
+def to_yaml(data):
+	return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
 
 
 class ProfileAgent(Agent):
-	def generate(self, specification, output_path=config.PROFILE_PATH):
-		response = self.llm.complete(
-			self.read_file(config.PROFILE_PROMPT_PATH),
-			json.dumps(specification, ensure_ascii=False),
-			json_mode=True,
-		)
-		profile = ProfileValidator.validate(self.build(self.parse_json(response)))
+	def generate(self, text, output_dir=config.PROFILE_DIR):
+		if not text.strip():
+			raise ValueError("Le texte à analyser est vide")
 
-		self.write_file(output_path, yaml.safe_dump(profile, allow_unicode=True, sort_keys=False))
+		answer = self.parse_json(self.llm.complete(
+			self.read_file(config.PROFILE_PROMPT_PATH), text, json_mode=True
+		))
+		organisation = answer.get("organisation")
+		if not is_text(organisation) or not slugify(organisation):
+			raise ValueError("Le nom de l'organisation est absent de la réponse")
+		unsupported = answer.get("non_pris_en_charge")
+		if not isinstance(unsupported, list) or not all(map(is_text, unsupported)):
+			raise ValueError("La liste des besoins non couverts est mal formée")
+
+		# Tout est vérifié avant d'écrire le premier fichier
+		instructions = ProfileValidator.validate_instructions(answer.get("system_prompt"))
+		profile = ProfileValidator.validate(self.build(slugify(organisation)))
+
+		output_dir = Path(output_dir)
+		self.write_file(output_dir / profile["system_prompt"], instructions)
+		self.write_file(output_dir / config.PROFILE_FILE, to_yaml(profile))
+		self.write_file(
+			output_dir / config.UNSUPPORTED_FILE,
+			to_yaml({"organisation": profile["organisation"], "non_pris_en_charge": unsupported}),
+		)
 		return profile
 
 	@staticmethod
-	def build(answer):
-		# Le LLM ne remplit que le descriptif : les réglages techniques sont les défauts d'ODIN
+	def build(organisation):
+		# Les réglages techniques viennent de la configuration, jamais du LLM
 		return {
-			"organisation": answer.get("organisation"),
-			"knowledge_bases": {"general": {"graph": "none"}, "personal": {"graph": "none"}},
-			"system_prompt": answer.get("system_prompt"),
-			"ontology": None,
-			"chunking": "overlap",
-			"graph_depth": 2,
-			"non_pris_en_charge": answer.get("non_pris_en_charge"),
+			"organisation": organisation,
+			"odin_version": config.ODIN_VERSION,
+			"schema_version": config.SCHEMA_VERSION,
+			"system_prompt": f"prompts/{organisation}_system.txt",
+			"chunking": config.CHUNKING,
+			"graph_depth": config.GRAPH_DEPTH,
+			"llm_model": config.LLM_MODEL,
+			"knowledge_bases": {
+				"general": {"corpus": config.CORPUS_PATH, "graph": config.GRAPH_MODE},
+				"personal": {"graph": config.GRAPH_MODE},
+			},
 		}
 
 
 if __name__ == "__main__":
-	if len(sys.argv) > 2:
-		sys.exit("Usage : python profile_agent.py [cahier_des_charges.json]")
-	json_path = sys.argv[1] if len(sys.argv) == 2 else config.SPECIFICATION_PATH
-	specification = SpecificationAgent.parse(Agent.read_file(json_path))
-	ProfileAgent(GroqClient()).generate(specification)
-	print(f"Fiche enregistrée dans {config.PROFILE_PATH}")
+	if len(sys.argv) != 2:
+		sys.exit("Usage : python profile_agent.py <fichier_texte>")
+	ProfileAgent(GroqClient()).generate(Agent.read_file(sys.argv[1]))
+	print(f"Fiche, consignes et besoins non couverts enregistrés dans {config.PROFILE_DIR}/")
