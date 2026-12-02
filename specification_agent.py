@@ -1,6 +1,5 @@
 import json
 import sys
-from pathlib import Path
 
 import config
 from agent import Agent
@@ -31,21 +30,12 @@ class SpecificationAgent(Agent):
 		)
 		specification = self.parse(response)
 
-		output_path = Path(output_path)
-		output_path.parent.mkdir(parents=True, exist_ok=True)
-		output_path.write_text(
-			json.dumps(specification, ensure_ascii=False, indent=2), encoding="utf-8"
-		)
+		self.write_file(output_path, json.dumps(specification, ensure_ascii=False, indent=2))
 		return specification
 
 	@staticmethod
 	def parse(response):
-		try:
-			data = json.loads(response)
-		except (TypeError, json.JSONDecodeError):
-			raise ValueError("La réponse du LLM n'est pas un JSON valide")
-		if not isinstance(data, dict):
-			raise ValueError("La réponse du LLM n'est pas un objet JSON")
+		data = Agent.parse_json(response)
 
 		for section in SECTIONS:
 			items = data.get(section)
