@@ -2,4 +2,5 @@ groq
 python-dotenv
 fpdf2
 pyyaml
+pypdf
 pytest

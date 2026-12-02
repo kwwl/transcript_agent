@@ -7,6 +7,7 @@ import yaml
 
 import config
 from agent import Agent
+from document_reader import read_document
 from llm_client import GroqClient
 from profile_validator import ProfileValidator, is_text
 
@@ -69,6 +70,9 @@ class ProfileAgent(Agent):
 
 if __name__ == "__main__":
 	if len(sys.argv) != 2:
-		sys.exit("Usage : python profile_agent.py <fichier_texte>")
-	ProfileAgent(GroqClient()).generate(Agent.read_file(sys.argv[1]))
+		sys.exit("Usage : python profile_agent.py <fichier.pdf ou fichier.txt>")
+	try:
+		ProfileAgent(GroqClient()).generate(read_document(sys.argv[1]))
+	except (FileNotFoundError, ValueError) as error:
+		sys.exit(f"Erreur : {error}")
 	print(f"Fiche, consignes et besoins non couverts enregistrés dans {config.PROFILE_DIR}/")
