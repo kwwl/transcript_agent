@@ -16,8 +16,10 @@ cp .env.example .env   # puis renseigner GROQ_API_KEY
 ## Usage
 
 ```bash
-python transcriber.py reunion.m4a
+python transcriber.py reunion.m4a Logistis
 ```
+
+Les mots après le fichier sont les noms propres du client. Ils sont transmis à Whisper avec les termes techniques de `config.py`, pour limiter les déformations, sans le garantir. Vérifiez qu'un terme fourni n'apparaît pas là où il n'a pas été dit.
 
 La transcription est affichée et enregistrée dans `output/transcription.txt` (écrasé à chaque lancement).
 
@@ -31,7 +33,16 @@ python specification_agent.py output/transcription.txt
 
 L'agent accepte tout fichier texte en UTF-8 (transcription ou cahier des charges rédigé) et écrit `output/cahier_des_charges.json` (écrasé à chaque lancement).
 
-Le JSON contient les 11 rubriques du cahier des charges, chacune sous forme de liste de phrases. Une rubrique sans information vaut `["non précisé"]`. Le code vérifie la forme, pas l'exactitude : relisez le résultat.
+Le JSON contient les 11 rubriques du cahier des charges, chacune sous forme de liste de phrases. Une rubrique sans information vaut `["non précisé"]`.
+
+Le LLM ne rédige pas le document : il liste des faits (rubrique, statut, responsable, citation) que le code range. Une idée écartée n'est pas reprise. Un fait dont la citation n'existe pas dans le texte est placé dans les points à clarifier, marqué « À vérifier ». Une citation exacte ne prouve pas que le fait est bien interprété : relisez le résultat.
+
+Pour comparer deux versions de l'agent sur `script.txt` (3 appels au LLM, contrôle approximatif par mots-clés) :
+
+```bash
+python evaluate.py script.txt
+python evaluate.py script_final.txt evaluation/faits_graphe.json
+```
 
 ### PDF
 
@@ -67,7 +78,7 @@ Il écrit dans `output/` (fichiers écrasés à chaque lancement) :
 | `prompts/<organisation>_system.txt` | gestionnaire de RAG |
 | `besoins_non_couverts.yaml` | prestataire |
 
-Le LLM fournit le nom de l'organisation, les consignes et les besoins non couverts. Les réglages techniques viennent de `config.py`. Le graphe de connaissances n'est pas encore disponible : `graph: none` et `graph_depth: null`.
+Le LLM fournit le nom de l'organisation, les consignes et les besoins non couverts. Les réglages techniques viennent de `config.py`. Le graphe de connaissances n'est pas encore disponible : `graph: none` sur les deux bases. `graph_depth: 2` est attendu par le gestionnaire de RAG et reste sans effet pour l'instant.
 
 **Droits d'accès :** la fiche ne les applique pas. Des consignes parlant de droits d'accès, d'autorisation, d'habilitation ou de permission sont refusées. Ce contrôle par mots-clés ne détecte pas toutes les formulations : relisez les consignes.
 

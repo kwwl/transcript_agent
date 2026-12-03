@@ -51,3 +51,13 @@ def test_empty_transcription_is_not_saved(tmp_path):
 		make_transcriber("   ").transcribe(make_audio(tmp_path), output)
 
 	assert not output.exists()
+
+
+def test_client_terms_are_added_to_the_vocabulary(tmp_path):
+	transcriber = make_transcriber("texte")
+
+	transcriber.transcribe(make_audio(tmp_path), tmp_path / "t.txt", client_terms=["Logistis"])
+
+	vocabulary = transcriber.client.transcribe.call_args.args[1]
+	assert vocabulary[0] == "Logistis"
+	assert set(config.TRANSCRIPTION_VOCABULARY) <= set(vocabulary)

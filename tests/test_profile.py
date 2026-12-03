@@ -52,14 +52,14 @@ def test_profile_follows_the_rag_manager_format(tmp_path):
 		"schema_version": "1",
 		"system_prompt": "prompts/logistis_system.txt",
 		"chunking": "overlap",
-		"graph_depth": None,
+		"graph_depth": 2,
 		"llm_model": config.LLM_MODEL,
 		"knowledge_bases": {
 			"general": {"corpus": "corpus/", "graph": "none"},
 			"personal": {"graph": "none"},
 		},
 	}
-	assert "graph_depth: null" in (tmp_path / "rag_profile.yaml").read_text(encoding="utf-8")
+	assert "graph_depth: 2" in (tmp_path / "rag_profile.yaml").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("name, slug", [
@@ -115,7 +115,7 @@ def test_empty_text_does_not_call_the_llm(tmp_path):
 	("odin_version", ""),
 	("system_prompt", "../secret.txt"),
 	("chunking", "phrase"),
-	("graph_depth", 2),
+	("graph_depth", None),
 	("knowledge_bases", {"general": {"corpus": "corpus/", "graph": "full"}, "personal": {"graph": "none"}}),
 	("knowledge_bases", {"general": {"graph": "none"}, "personal": {"graph": "none"}}),
 	("champ_inconnu", "x"),

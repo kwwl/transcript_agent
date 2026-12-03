@@ -9,10 +9,11 @@ class Transcriber:
 	def __init__(self, client):
 		self.client = client
 
-	def transcribe(self, audio_path, output_path=config.TRANSCRIPTION_PATH):
+	def transcribe(self, audio_path, output_path=config.TRANSCRIPTION_PATH, client_terms=()):
 		self.check_audio(Path(audio_path))
 
-		text = self.client.transcribe(audio_path).strip()
+		vocabulary = (*client_terms, *config.TRANSCRIPTION_VOCABULARY)
+		text = self.client.transcribe(audio_path, vocabulary).strip()
 		if not text:
 			raise ValueError("La transcription est vide")
 
@@ -32,6 +33,6 @@ class Transcriber:
 
 
 if __name__ == "__main__":
-	if len(sys.argv) != 2:
-		sys.exit("Usage : python transcriber.py <fichier_audio>")
-	print(Transcriber(GroqClient()).transcribe(sys.argv[1]))
+	if len(sys.argv) < 2:
+		sys.exit("Usage : python transcriber.py <fichier_audio> [noms propres du client...]")
+	print(Transcriber(GroqClient()).transcribe(sys.argv[1], client_terms=sys.argv[2:]))

@@ -36,3 +36,16 @@ def test_groq_transcribe_sends_audio(groq, tmp_path):
 
 	assert GroqClient(api_key="test").transcribe(audio) == "Bonjour"
 	assert create.call_args.kwargs["file"] == ("demo.wav", b"audio")
+
+
+@patch("llm_client.Groq")
+def test_groq_transcribe_sends_the_vocabulary(groq, tmp_path):
+	audio = tmp_path / "demo.wav"
+	audio.write_bytes(b"audio")
+	create = groq.return_value.audio.transcriptions.create
+
+	GroqClient(api_key="test").transcribe(audio, ("Logistis", "RAG"))
+	assert create.call_args.kwargs["prompt"] == "Termes employés : Logistis, RAG."
+
+	GroqClient(api_key="test").transcribe(audio)
+	assert "prompt" not in create.call_args.kwargs
