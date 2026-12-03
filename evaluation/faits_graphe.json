@@ -1,0 +1,13 @@
+{
+  "faits": {
+    "recherche vectorielle au démarrage": ["vectoriel"],
+    "graphe sur la base générale": ["graphe", "base générale|générale"],
+    "vecteurs seuls sur la base personnelle": ["vecteur|vectoriel", "personnel"],
+    "graphe pas encore disponible": ["graphe", "pas (encore )?disponible|indisponible|ultérieur|plus tard|quand il sera"],
+    "coût du graphe à chiffrer": ["graphe", "co[uû]t|chiffr"]
+  },
+  "erreurs": {
+    "graphe retenu sur la base personnelle": ["graphe (sur|pour) la base personnelle (est )?(retenu|activé|choisi)"],
+    "graphe présenté comme compris dans le budget": ["graphe (est )?(compris|inclus) dans (le budget|les)"]
+  }
+}

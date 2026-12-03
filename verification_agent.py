@@ -1,7 +1,5 @@
 import json
-import re
 import sys
-import unicodedata
 from pathlib import Path
 
 import yaml
@@ -9,6 +7,7 @@ import yaml
 import config
 from agent import Agent
 from llm_client import GroqClient
+from proof import as_text, proof_found
 from specification_agent import SpecificationAgent
 
 # Avis du LLM sur une phrase, et type de point à signaler
@@ -18,27 +17,6 @@ VERDICTS = {
 	"introuvable": "invention",
 	"ambigue": "passage_flou",
 }
-# En dessous, une citation est trop courte pour prouver quoi que ce soit
-MIN_PROOF_LENGTH = 8
-
-
-def normalize(text):
-	"""Ne garde que les mots : ni casse, ni ponctuation, ni forme des apostrophes et tirets."""
-	return " ".join(re.findall(r"\w+", unicodedata.normalize("NFKC", text).lower()))
-
-
-def proof_found(proof, source):
-	"""Chaque phrase de la citation doit exister telle quelle ; elles peuvent être éloignées."""
-	parts = [part for part in map(normalize, re.split(r"[.!?;…]+", proof)) if part]
-	source = f" {normalize(source)} "
-	return (
-		any(len(part) >= MIN_PROOF_LENGTH for part in parts)
-		and all(f" {part} " in source for part in parts)
-	)
-
-
-def as_text(value):
-	return value.strip() if isinstance(value, str) else ""
 
 
 class VerificationAgent(Agent):
@@ -79,7 +57,7 @@ class VerificationAgent(Agent):
 			self.read_file(prompt_path),
 			content,
 			json_mode=True,
-			max_tokens=config.VERIFICATION_MAX_TOKENS,
+			max_tokens=config.MAX_RESPONSE_TOKENS,
 		))
 		items = answer.get(key)
 		if not isinstance(items, list) or not items:

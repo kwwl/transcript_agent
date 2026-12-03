@@ -28,7 +28,10 @@ class ProfileAgent(Agent):
 			raise ValueError("Le texte à analyser est vide")
 
 		answer = self.parse_json(self.llm.complete(
-			self.read_file(config.PROFILE_PROMPT_PATH), text, json_mode=True
+			self.read_file(config.PROFILE_PROMPT_PATH),
+			text,
+			json_mode=True,
+			max_tokens=config.MAX_RESPONSE_TOKENS,
 		))
 		organisation = answer.get("organisation")
 		if not is_text(organisation) or not slugify(organisation):

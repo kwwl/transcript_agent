@@ -46,7 +46,7 @@ class ProfileValidator:
 			"system_prompt",
 		)
 		check(profile["chunking"] in CHUNKING_MODES, "chunking")
-		check(profile["graph_depth"] == config.GRAPH_DEPTH, "graph_depth (graphe désactivé)")
+		check(profile["graph_depth"] == config.GRAPH_DEPTH, "graph_depth")
 
 		bases = profile["knowledge_bases"]
 		check(isinstance(bases, dict) and set(bases) == {"general", "personal"}, "knowledge_bases")

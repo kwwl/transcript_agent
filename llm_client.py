@@ -33,12 +33,14 @@ class GroqClient(LLMClient):
 		)
 		return chat_completion.choices[0].message.content
 
-	def transcribe(self, audio_path):
+	def transcribe(self, audio_path, vocabulary=()):
 		audio_path = Path(audio_path)
+		options = {"prompt": f"Termes employés : {', '.join(vocabulary)}."} if vocabulary else {}
 		transcription = self.client.audio.transcriptions.create(
 			file=(audio_path.name, audio_path.read_bytes()),
 			model=config.TRANSCRIPTION_MODEL,
 			language=config.LANGUAGE,
 			temperature=0,
+			**options,
 		)
 		return transcription.text
