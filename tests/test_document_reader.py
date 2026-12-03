@@ -7,14 +7,14 @@ from specification_agent import SECTIONS
 
 
 def test_reads_back_a_generated_specification(tmp_path):
-	specification = {section: ["non précisé"] for section in SECTIONS}
-	specification["contexte_organisation"] = ["Logistis, société de 150 salariés."]
+	specification = {name: ["non précisé"] if is_list else "non précisé" for name, is_list in SECTIONS.items()}
+	specification["client"] = "Logistis, société de 150 salariés."
 	pdf = PDFGenerator().generate(specification, tmp_path / "cahier.pdf")
 
 	text = read_document(pdf)
 
 	assert "Logistis, société de 150 salariés." in text
-	assert "Points à clarifier" in text
+	assert "Points à confirmer" in text
 
 
 def test_reads_a_text_file(tmp_path):

@@ -1,3 +1,4 @@
+import argparse
 import re
 import sys
 import unicodedata
@@ -9,7 +10,11 @@ import config
 from agent import Agent
 from document_reader import read_document
 from llm_client import GroqClient
-from profile_validator import ProfileValidator, is_text
+from profile_validator import ProfileValidator
+from proof import as_text, proof_found
+
+# Réponse du LLM sur le graphe personnel ; « non abordé » n'est jamais deviné
+PERSONAL_GRAPH = {"oui": "full", "non": "none"}
 
 
 def slugify(name):
@@ -18,12 +23,9 @@ def slugify(name):
 	return re.sub(r"[^a-z0-9]+", "-", ascii_name.lower()).strip("-")
 
 
-def to_yaml(data):
-	return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
-
-
 class ProfileAgent(Agent):
-	def generate(self, text, output_dir=config.PROFILE_DIR):
+	def generate(self, text, output_dir=config.PROFILE_DIR, personal_graph=None):
+		"""personal_graph : « oui » ou « non » pour imposer le choix du prestataire."""
 		if not text.strip():
 			raise ValueError("Le texte à analyser est vide")
 
@@ -33,29 +35,36 @@ class ProfileAgent(Agent):
 			json_mode=True,
 			max_tokens=config.MAX_RESPONSE_TOKENS,
 		))
-		organisation = answer.get("organisation")
-		if not is_text(organisation) or not slugify(organisation):
+		name = as_text(answer.get("organisation"))
+		if not slugify(name):
 			raise ValueError("Le nom de l'organisation est absent de la réponse")
-		unsupported = answer.get("non_pris_en_charge")
-		if not isinstance(unsupported, list) or not all(map(is_text, unsupported)):
-			raise ValueError("La liste des besoins non couverts est mal formée")
 
-		# Tout est vérifié avant d'écrire le premier fichier
-		instructions = ProfileValidator.validate_instructions(answer.get("system_prompt"))
-		profile = ProfileValidator.validate(self.build(slugify(organisation)))
+		if personal_graph is None:
+			personal_graph = answer.get("graphe_personnel")
+			# Sans citation retrouvée dans le texte, le choix n'est pas retenu
+			if not proof_found(as_text(answer.get("citation")), text):
+				personal_graph = None
+		if personal_graph not in PERSONAL_GRAPH:
+			raise ValueError(
+				"Choix du graphe sur la base personnelle introuvable dans le texte. "
+				"Précisez-le : --graphe-personnel oui ou --graphe-personnel non"
+			)
+
+		profile = ProfileValidator.validate(self.build(slugify(name), PERSONAL_GRAPH[personal_graph]))
 
 		output_dir = Path(output_dir)
+		# Les consignes viennent d'un modèle fixe : le LLM ne les rédige pas
+		instructions = self.read_file(config.INSTRUCTIONS_TEMPLATE_PATH).replace("{{ORGANISATION}}", name)
 		self.write_file(output_dir / profile["system_prompt"], instructions)
-		self.write_file(output_dir / config.PROFILE_FILE, to_yaml(profile))
 		self.write_file(
-			output_dir / config.UNSUPPORTED_FILE,
-			to_yaml({"organisation": profile["organisation"], "non_pris_en_charge": unsupported}),
+			output_dir / config.PROFILE_FILE,
+			yaml.safe_dump(profile, allow_unicode=True, sort_keys=False),
 		)
 		return profile
 
 	@staticmethod
-	def build(organisation):
-		# Les réglages techniques viennent de la configuration, jamais du LLM
+	def build(organisation, personal_graph):
+		# Seuls le nom et le graphe personnel viennent de l'appel
 		return {
 			"organisation": organisation,
 			"odin_version": config.ODIN_VERSION,
@@ -63,19 +72,24 @@ class ProfileAgent(Agent):
 			"system_prompt": f"prompts/{organisation}_system.txt",
 			"chunking": config.CHUNKING,
 			"graph_depth": config.GRAPH_DEPTH,
-			"llm_model": config.LLM_MODEL,
+			"llm_model": config.PROFILE_LLM_MODEL,
 			"knowledge_bases": {
-				"general": {"corpus": config.CORPUS_PATH, "graph": config.GRAPH_MODE},
-				"personal": {"graph": config.GRAPH_MODE},
+				"general": {"corpus": config.CORPUS_PATH, "graph": config.GENERAL_GRAPH},
+				"personal": {"graph": personal_graph},
 			},
 		}
 
 
 if __name__ == "__main__":
-	if len(sys.argv) != 2:
-		sys.exit("Usage : python profile_agent.py <fichier.pdf ou fichier.txt>")
+	parser = argparse.ArgumentParser(description="Crée la fiche RagProfile.")
+	parser.add_argument("fichier", help="transcription .txt ou cahier des charges .pdf")
+	parser.add_argument("--graphe-personnel", choices=PERSONAL_GRAPH)
+	args = parser.parse_args()
 	try:
-		ProfileAgent(GroqClient()).generate(read_document(sys.argv[1]))
+		profile = ProfileAgent(GroqClient()).generate(
+			read_document(args.fichier), personal_graph=args.graphe_personnel
+		)
 	except (FileNotFoundError, ValueError) as error:
 		sys.exit(f"Erreur : {error}")
-	print(f"Fiche, consignes et besoins non couverts enregistrés dans {config.PROFILE_DIR}/")
+	graph = profile["knowledge_bases"]["personal"]["graph"]
+	print(f"Fiche enregistrée dans {config.PROFILE_DIR}/ (graphe personnel : {graph})")

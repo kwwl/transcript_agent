@@ -9,17 +9,13 @@ from agent import Agent
 from specification_agent import SpecificationAgent
 
 TITLES = {
-	"contexte_organisation": "Contexte et organisation",
-	"objectifs": "Objectifs",
-	"utilisateurs_cas_usage": "Utilisateurs et cas d'usage",
-	"corpus": "Corpus",
-	"bases_connaissances_droits": "Bases de connaissances et droits d'accès",
-	"comportement_assistant": "Comportement attendu de l'assistant",
-	"domaine_vocabulaire": "Domaine et vocabulaire",
-	"contraintes_budget": "Contraintes et budget",
-	"planning_livrables": "Planning et livrables",
-	"solution_envisagee": "Solution technique envisagée",
-	"points_a_clarifier_actions": "Points à clarifier et actions",
+	"client": "Le client",
+	"besoin": "Le besoin",
+	"fonctionnalites": "Fonctionnalités attendues",
+	"contraintes": "Contraintes",
+	"prix": "Prix",
+	"echeances": "Échéances",
+	"a_confirmer": "Points à confirmer",
 }
 
 FONT = "DejaVu"
@@ -67,8 +63,10 @@ class PDFGenerator:
 		pdf.multi_cell(0, 8, title, **NEXT_LINE)
 
 		pdf.set_font(FONT, size=10)
-		for item in items:
-			pdf.multi_cell(0, 6, f"• {item}", **NEXT_LINE)
+		# Une liste s'affiche à puces, un texte tel quel
+		lines = [f"• {item}" for item in items] if isinstance(items, list) else [items]
+		for line in lines:
+			pdf.multi_cell(0, 6, line, **NEXT_LINE)
 
 
 if __name__ == "__main__":

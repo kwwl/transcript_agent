@@ -2,7 +2,7 @@
 
 Agent qui transforme une conversation enregistrée en cahier des charges (PDF), puis en fiche `RagProfile` (YAML) pour ODIN.
 
-Disponible pour l'instant : la transcription d'un audio, l'extraction du cahier des charges en JSON, sa mise en page en PDF et la création de la fiche YAML.
+Chaîne : audio → transcription → cahier des charges court (PDF) et fiche `RagProfile` (YAML).
 
 ## Installation
 
@@ -14,6 +14,16 @@ cp .env.example .env   # puis renseigner GROQ_API_KEY
 ```
 
 ## Usage
+
+Tout lancer d'un coup :
+
+```bash
+python main.py reunion.mp3 Logistis
+```
+
+`main.py` accepte un audio (transcription, cahier des charges, PDF, fiche), une transcription `.txt` (sans la transcription) ou un cahier des charges `.pdf` (fiche seule). Si le choix du graphe personnel est introuvable, ajoutez `--graphe-personnel oui` ou `non`. Les fichiers de `output/` sont écrasés à chaque lancement. Pour corriger le cahier des charges, modifiez `output/cahier_des_charges.json` puis relancez seulement `pdf_generator.py`.
+
+Les étapes peuvent aussi se lancer une par une.
 
 ```bash
 python transcriber.py reunion.m4a Logistis
@@ -29,30 +39,10 @@ Formats acceptés : `.mp3`, `.wav`, `.m4a`, 25 Mo maximum (réglable dans `confi
 
 ```bash
 python specification_agent.py output/transcription.txt
-```
-
-L'agent accepte tout fichier texte en UTF-8 (transcription ou cahier des charges rédigé) et écrit `output/cahier_des_charges.json` (écrasé à chaque lancement).
-
-Le JSON contient les 11 rubriques du cahier des charges, chacune sous forme de liste de phrases. Une rubrique sans information vaut `["non précisé"]`.
-
-Le LLM ne rédige pas le document : il liste des faits (rubrique, statut, responsable, citation) que le code range. Une idée écartée n'est pas reprise. Un fait dont la citation n'existe pas dans le texte est placé dans les points à clarifier, marqué « À vérifier ». Une citation exacte ne prouve pas que le fait est bien interprété : relisez le résultat.
-
-Pour comparer deux versions de l'agent sur `script.txt` (3 appels au LLM, contrôle approximatif par mots-clés) :
-
-```bash
-python evaluate.py script.txt
-python evaluate.py script_final.txt evaluation/faits_graphe.json
-```
-
-### PDF
-
-```bash
 python pdf_generator.py
 ```
 
-Lit `output/cahier_des_charges.json` (ou le fichier passé en argument) et écrit `output/cahier_des_charges.pdf`. Le texte est repris tel quel, sans LLM : corrigez le JSON avant de générer le PDF.
-
-La police DejaVu Sans et sa licence sont dans `fonts/`.
+Un document court : client, besoin, fonctionnalités, contraintes, prix, échéances, points à confirmer. La première commande écrit `output/cahier_des_charges.json`, que vous pouvez corriger ; la seconde en fait `output/cahier_des_charges.pdf`, sans LLM. Relisez toujours avant envoi.
 
 ### Fiche YAML
 
@@ -60,52 +50,31 @@ La police DejaVu Sans et sa licence sont dans `fonts/`.
 python profile_agent.py output/transcription.txt
 ```
 
-L'agent lit le même texte que le cahier des charges, indépendamment de lui.
+Accepte aussi un cahier des charges en PDF avec du texte (pas un scan).
 
-Il accepte aussi un cahier des charges existant en PDF (glissez le fichier dans le terminal pour écrire son chemin) :
+De l'appel ne viennent que deux informations : le nom du client et son choix d'un graphe sur la base personnelle. Tout le reste est fixé dans `config.py` : `general.graph: full`, `graph_depth: 2`, `llm_model`. Les consignes de l'assistant viennent du modèle `prompts_system/instructions_assistant.txt`.
+
+Si le choix du client n'est pas retrouvé dans le texte, aucun fichier n'est écrit. Précisez-le :
 
 ```bash
-python profile_agent.py cahier_des_charges.pdf
+python profile_agent.py output/transcription.txt --graphe-personnel non
 ```
 
-Le PDF doit contenir du texte : les PDF scannés ne sont pas pris en charge. La vérification ci-dessous ne s'applique pas à ce parcours, car elle attend un cahier des charges produit par l'agent.
-
-Il écrit dans `output/` (fichiers écrasés à chaque lancement) :
-
-| Fichier | Destinataire |
-|---|---|
-| `rag_profile.yaml` | gestionnaire de RAG |
-| `prompts/<organisation>_system.txt` | gestionnaire de RAG |
-| `besoins_non_couverts.yaml` | prestataire |
-
-Le LLM fournit le nom de l'organisation, les consignes et les besoins non couverts. Les réglages techniques viennent de `config.py`. Le graphe de connaissances n'est pas encore disponible : `graph: none` sur les deux bases. `graph_depth: 2` est attendu par le gestionnaire de RAG et reste sans effet pour l'instant.
-
-**Droits d'accès :** la fiche ne les applique pas. Des consignes parlant de droits d'accès, d'autorisation, d'habilitation ou de permission sont refusées. Ce contrôle par mots-clés ne détecte pas toutes les formulations : relisez les consignes.
-
-Après une modification à la main, vérifiez la fiche et ses consignes :
+Les fichiers sont écrits dans `output/` : `rag_profile.yaml` et `prompts/<organisation>_system.txt`. Après une modification à la main :
 
 ```bash
 python profile_validator.py
 ```
 
-### Vérification
+Le guide à suivre pendant l'appel est dans `guide_entretien.md`.
 
-Après le cahier des charges et la fiche, à partir du **même texte** :
+## Modèles
 
-```bash
-python verification_agent.py output/transcription.txt
-```
+Les agents utilisent `LLM_MODEL` (`config.py`). Le champ `llm_model` de la fiche vient de `PROFILE_LLM_MODEL` : c'est le modèle du RAG généré, il ne suit pas celui des agents.
 
-L'agent compare le texte aux sorties des deux agents et écrit `output/points_a_verifier.json`. Il ne modifie aucun document. Il fait deux appels au LLM :
+## Limite de débit et connexion
 
-1. un avis sur chaque phrase du cahier des charges et des besoins non couverts (contradiction, invention, passage flou) ;
-2. la recherche des éléments du texte absents de ces phrases (oubli).
-
-Le code signale en `non_controle` toute phrase sans avis, ou jugée juste sans citation vérifiable. `controle` indique combien de phrases ont été confirmées.
-
-Les consignes de l'assistant ne sont pas contrôlées par cet agent : relisez-les. Un élément présent dans le cahier des charges compte comme repris, même s'il manque dans les besoins non couverts.
-
-`preuve_trouvee` est calculé par le code : la citation existe-t-elle dans le texte ? `false` signifie « à vérifier à la main ». `true` ne garantit pas que l'agent l'interprète bien. L'agent peut aussi manquer des erreurs ou en signaler à tort.
+En cas de refus pour cause de débit (erreurs 413 et 429) ou de connexion impossible, l'appel est relancé après 60 secondes, 3 tentatives au total (réglable dans `config.py`). Une demande trop grosse à elle seule échouera toujours.
 
 ## Tests
 

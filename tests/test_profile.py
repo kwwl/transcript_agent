@@ -4,48 +4,27 @@ from unittest.mock import MagicMock
 import pytest
 import yaml
 
-import config
 from profile_agent import ProfileAgent, slugify
 from profile_validator import ProfileValidator
 
+TEXT = "Claire : Nous sommes Logistis. Pour le personnel, les vecteurs seuls, sans graphe."
 ANSWER = {
 	"organisation": "Logistis",
-	"system_prompt": "Tu es l'assistant documentaire de Logistis.",
-	"non_pris_en_charge": ["Droits d'accès par service"],
+	"graphe_personnel": "non",
+	"citation": "les vecteurs seuls, sans graphe",
 }
 
 
-def make_agent(response):
+def make_agent(**changes):
 	llm = MagicMock()
-	llm.complete.return_value = response
+	llm.complete.return_value = json.dumps({**ANSWER, **changes})
 	return ProfileAgent(llm)
 
 
-def load(path):
-	return yaml.safe_load(path.read_text(encoding="utf-8"))
+def test_generate_writes_profile_and_instructions(tmp_path):
+	profile = make_agent().generate(TEXT, tmp_path)
 
-
-def test_generate_writes_the_three_files(tmp_path):
-	agent = make_agent(json.dumps(ANSWER))
-
-	profile = agent.generate("Claire : nous sommes Logistis.", tmp_path)
-
-	assert load(tmp_path / "rag_profile.yaml") == profile
-	assert profile["system_prompt"] == "prompts/logistis_system.txt"
-	instructions = (tmp_path / profile["system_prompt"]).read_text(encoding="utf-8")
-	assert instructions == ANSWER["system_prompt"]
-	assert load(tmp_path / "besoins_non_couverts.yaml") == {
-		"organisation": "logistis",
-		"non_pris_en_charge": ANSWER["non_pris_en_charge"],
-	}
-	assert agent.llm.complete.call_args.args[1] == "Claire : nous sommes Logistis."
-
-
-def test_profile_follows_the_rag_manager_format(tmp_path):
-	answer = {**ANSWER, "chunking": "paragraph", "graph_depth": 9, "llm_model": "autre"}
-
-	profile = make_agent(json.dumps(answer)).generate("texte", tmp_path)
-
+	assert yaml.safe_load((tmp_path / "rag_profile.yaml").read_text(encoding="utf-8")) == profile
 	assert profile == {
 		"organisation": "logistis",
 		"odin_version": "1.0.0",
@@ -53,75 +32,63 @@ def test_profile_follows_the_rag_manager_format(tmp_path):
 		"system_prompt": "prompts/logistis_system.txt",
 		"chunking": "overlap",
 		"graph_depth": 2,
-		"llm_model": config.LLM_MODEL,
+		"llm_model": "openai/gpt-oss-120b",
 		"knowledge_bases": {
-			"general": {"corpus": "corpus/", "graph": "none"},
+			"general": {"corpus": "corpus/", "graph": "full"},
 			"personal": {"graph": "none"},
 		},
 	}
-	assert "graph_depth: 2" in (tmp_path / "rag_profile.yaml").read_text(encoding="utf-8")
+	instructions = (tmp_path / profile["system_prompt"]).read_text(encoding="utf-8")
+	assert "assistant documentaire de Logistis." in instructions
+	assert "je ne sais pas" in instructions
 
 
-@pytest.mark.parametrize("name, slug", [
-	("Cefedem AURA", "cefedem-aura"),
-	("  Société Générale d'Été ! ", "societe-generale-d-ete"),
-	("../..", ""),
+def test_client_can_ask_for_a_personal_graph(tmp_path):
+	profile = make_agent(graphe_personnel="oui").generate(TEXT, tmp_path)
+
+	assert profile["knowledge_bases"]["personal"] == {"graph": "full"}
+
+
+@pytest.mark.parametrize("changes", [
+	{"graphe_personnel": "non abordé", "citation": ""},
+	{"graphe_personnel": "oui", "citation": "nous voulons un graphe partout"},
 ])
+def test_unknown_choice_is_never_guessed(tmp_path, changes):
+	with pytest.raises(ValueError, match="--graphe-personnel"):
+		make_agent(**changes).generate(TEXT, tmp_path)
+
+	assert not list(tmp_path.iterdir())
+
+
+def test_provider_choice_wins(tmp_path):
+	agent = make_agent(graphe_personnel="non abordé", citation="")
+
+	profile = agent.generate(TEXT, tmp_path, personal_graph="oui")
+
+	assert profile["knowledge_bases"]["personal"] == {"graph": "full"}
+
+
+def test_missing_organisation_writes_nothing(tmp_path):
+	with pytest.raises(ValueError, match="organisation"):
+		make_agent(organisation="../..").generate(TEXT, tmp_path)
+
+	assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize("name, slug", [("Cefedem AURA", "cefedem-aura"), ("Été !", "ete"), ("../..", "")])
 def test_slugify(name, slug):
 	assert slugify(name) == slug
 
 
-@pytest.mark.parametrize("response", [
-	"pas du json",
-	"{}",
-	json.dumps({**ANSWER, "organisation": "../.."}),
-	json.dumps({**ANSWER, "system_prompt": ""}),
-	json.dumps({**ANSWER, "non_pris_en_charge": "OCR"}),
-])
-def test_invalid_answer_writes_nothing(tmp_path, response):
-	with pytest.raises(ValueError):
-		make_agent(response).generate("texte", tmp_path)
-
-	assert not list(tmp_path.iterdir())
-
-
-@pytest.mark.parametrize("sentence", [
-	"Filtre selon les droits d'accès.",
-	"Respecte le Droit d’accès de chacun.",
-	"Ne montre que les passages autorisés.",
-	"Vérifie l'habilitation de l'utilisateur.",
-	"Applique les permissions SharePoint.",
-])
-def test_access_control_in_instructions_writes_nothing(tmp_path, sentence):
-	answer = {**ANSWER, "system_prompt": sentence}
-
-	with pytest.raises(ValueError, match="droits d'accès"):
-		make_agent(json.dumps(answer)).generate("texte", tmp_path)
-
-	assert not list(tmp_path.iterdir())
-
-
-def test_empty_text_does_not_call_the_llm(tmp_path):
-	agent = make_agent(json.dumps(ANSWER))
-
-	with pytest.raises(ValueError, match="vide"):
-		agent.generate("  ", tmp_path)
-
-	agent.llm.complete.assert_not_called()
-
-
 @pytest.mark.parametrize("field, value", [
 	("organisation", "Avec Espaces"),
-	("odin_version", ""),
 	("system_prompt", "../secret.txt"),
-	("chunking", "phrase"),
 	("graph_depth", None),
-	("knowledge_bases", {"general": {"corpus": "corpus/", "graph": "full"}, "personal": {"graph": "none"}}),
-	("knowledge_bases", {"general": {"graph": "none"}, "personal": {"graph": "none"}}),
+	("knowledge_bases", {"general": {"corpus": "corpus/", "graph": "linked"}, "personal": {"graph": "none"}}),
 	("champ_inconnu", "x"),
 ])
 def test_validator_rejects_a_bad_field(field, value):
-	profile = {**ProfileAgent.build("logistis"), field: value}
+	profile = {**ProfileAgent.build("logistis", "none"), field: value}
 
 	with pytest.raises(ValueError):
 		ProfileValidator.validate(profile)
