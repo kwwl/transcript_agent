@@ -49,7 +49,17 @@ La police DejaVu Sans et sa licence sont dans `fonts/`.
 python profile_agent.py output/transcription.txt
 ```
 
-L'agent lit le même texte que le cahier des charges, indépendamment de lui. Il écrit dans `output/` (fichiers écrasés à chaque lancement) :
+L'agent lit le même texte que le cahier des charges, indépendamment de lui.
+
+Il accepte aussi un cahier des charges existant en PDF (glissez le fichier dans le terminal pour écrire son chemin) :
+
+```bash
+python profile_agent.py cahier_des_charges.pdf
+```
+
+Le PDF doit contenir du texte : les PDF scannés ne sont pas pris en charge. La vérification ci-dessous ne s'applique pas à ce parcours, car elle attend un cahier des charges produit par l'agent.
+
+Il écrit dans `output/` (fichiers écrasés à chaque lancement) :
 
 | Fichier | Destinataire |
 |---|---|
